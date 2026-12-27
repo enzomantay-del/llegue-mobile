@@ -1,26 +1,35 @@
-# llegue_mobile
+# Llegué
 
-App Android de Llegué.
+App Android para que la familia se entere cuando un hijo o hija sale o llega a un lugar.
+
+El iPhone queda para más adelante. Esta versión se instala con APK (sideload).
+
+## Cómo funciona
+
+- El **hijo/a** comparte ubicación **Siempre**. El celular vigila los lugares y avisa llegadas y salidas, también con la pantalla apagada.
+- El **adulto** no usa GPS. Recibe los avisos. Un aviso fijo “Llegué activo” mantiene la app despierta porque todavía no hay Firebase.
+- Cada instalación tiene su propio id. Dos celulares del mismo modelo no se pisan.
+- Actualizar el APK **encima** (misma firma) no borra la familia. Ver `android/SIDELOAD-SIGNING.md`.
 
 ## Sesión y reinstalación
 
-Si la sesión del servidor ya no vale (401), la app vuelve al inicio y no deja la familia en pantalla.
+Si la sesión del servidor ya no vale (401), la app vuelve al inicio.
 
-Al desinstalar, Android **no** debería restaurar el token (`allowBackup=false`). Si después de instalar sigue la cuenta vieja:
+Al desinstalar, Android no debería restaurar el token (`allowBackup=false`). Si después de instalar sigue la cuenta vieja:
 
 1. Ajustes → Apps → Llegué → Almacenamiento → **Borrar datos** en cada celular.
-2. Instalá el APK de nuevo y creá la familia desde cero.
+2. Instalá el APK de nuevo.
 
-## Getting Started
+## Servidor
 
-This project is a starting point for a Flutter application.
+La app habla con `https://llegue-api.onrender.com`.
 
-A few resources to get you started if this is your first Flutter project:
+## Desarrollo
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```bash
+flutter pub get
+flutter test
+flutter build apk --release
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+El APK de release exige `android/key.properties` y el keystore fijo. Publicar: `scripts/publish-apk-release.ps1`.

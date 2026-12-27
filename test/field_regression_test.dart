@@ -458,6 +458,22 @@ void main() {
     expect(api.posts.single['placeId'], 'casa');
   });
 
+  test('si la salida terminó, el watch no deja tripId pegado', () {
+    final ended = familyWatchFromStatus(
+      {
+        'places': [],
+        'pendingPlaces': [],
+        'members': [
+          {'id': 'k1', 'role': 'kid', 'activeTrip': null},
+        ],
+        'notifications': [],
+      },
+      userId: 'k1',
+    );
+    expect(ended.tripId, isNull);
+    expect(ended.destinationPlaceId, isNull);
+  });
+
   test('la salida especial entra en la vigilancia aunque el proceso se haya reiniciado', () {
     final watch = familyWatchFromStatus(
       {
