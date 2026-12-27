@@ -56,11 +56,14 @@ class LlegueKeepAliveTask extends TaskHandler {
           if (item is Map) Map<String, dynamic>.from(item),
       ]);
     }
-    final tripId = data['tripId'];
-    final dest = data['destinationPlaceId'];
-    _tripId = tripId is String && tripId.isNotEmpty ? tripId : _tripId;
-    _destinationPlaceId =
-        dest is String && dest.isNotEmpty ? dest : _destinationPlaceId;
+    if (data.containsKey('tripId')) {
+      final tripId = data['tripId'];
+      _tripId = tripId is String && tripId.isNotEmpty ? tripId : null;
+    }
+    if (data.containsKey('destinationPlaceId')) {
+      final dest = data['destinationPlaceId'];
+      _destinationPlaceId = dest is String && dest.isNotEmpty ? dest : null;
+    }
   }
 
   @override
@@ -136,8 +139,10 @@ class LlegueKeepAliveTask extends TaskHandler {
         data,
         userId: user['id'] as String?,
       );
-      _tripId = watch.tripId ?? _tripId;
-      _destinationPlaceId = watch.destinationPlaceId ?? _destinationPlaceId;
+      // Si la salida terminó, hay que soltar el tripId. Si no, la próxima
+      // llegada o salida viaja pegada a un viaje ya cerrado.
+      _tripId = watch.tripId;
+      _destinationPlaceId = watch.destinationPlaceId;
       monitor.updatePlaces(watch.places);
       final alerts = _alerts;
       if (alerts != null && watch.notifications.isNotEmpty) {
@@ -147,6 +152,7 @@ class LlegueKeepAliveTask extends TaskHandler {
           notifications: watch.notifications,
           kid: true,
         );
+        await _advanceCursor(store, watch.notifications);
       }
     } catch (e) {
       debugPrint('KeepAlive family: $e');
@@ -166,6 +172,7 @@ class LlegueKeepAliveTask extends TaskHandler {
       await monitor.start(foregroundNotification: false);
     }
     await flushPendingGeofenceEvents(api, store);
+    await _heartbeat(api, store);
 
     if (monitor.running) {
       statusText = monitor.watchedPlaceIds.isEmpty
@@ -195,19 +202,51 @@ class LlegueKeepAliveTask extends TaskHandler {
             : since,
       );
       final notes = data['notifications'];
-      if (notes is! List) return;
-      await deliverPlannedAlerts(
-        store: store,
-        alerts: alerts,
-        notifications: [
+      if (notes is List) {
+        final notifications = [
           for (final item in notes)
             if (item is Map) Map<String, dynamic>.from(item),
-        ],
-        kid: false,
-      );
+        ];
+        await deliverPlannedAlerts(
+          store: store,
+          alerts: alerts,
+          notifications: notifications,
+          kid: false,
+        );
+        await _advanceCursor(store, notifications);
+      }
     } catch (e) {
       debugPrint('KeepAlive alerts: $e');
     }
+    await _heartbeat(api, store);
+  }
+
+  /// Con la pantalla apagada el isolate principal puede estar congelado.
+  /// Sin este aviso el adulto ve “Hace rato no hay señales” aunque la
+  /// detección y los avisos sigan andando.
+  /// No usa immediate: eso dispararía “cerró la app”.
+  Future<void> _heartbeat(ApiClient api, SessionStore store) async {
+    try {
+      final deviceId = await store.deviceId;
+      await api.reportPresence(
+        state: 'background',
+        deviceId: deviceId,
+      );
+    } catch (e) {
+      debugPrint('KeepAlive heartbeat: $e');
+    }
+  }
+
+  Future<void> _advanceCursor(
+    SessionStore store,
+    List<Map<String, dynamic>> notifications,
+  ) async {
+    final shown = await store.shownAlertIds();
+    final next = nextNotificationsSince(
+      notifications: notifications,
+      shownIds: shown,
+    );
+    if (next != null) await store.setNotificationsSince(next);
   }
 
   Future<void> _onTransition(GeofenceTransition transition) async {
